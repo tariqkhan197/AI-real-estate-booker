@@ -3,6 +3,7 @@ import type { Content, FunctionDeclaration, Part } from "@google/genai";
 import { NextResponse } from "next/server";
 import { getSupabase } from "@/lib/supabase";
 import { formatPrice, formatSize } from "@/lib/format";
+import { sendBookingEmail } from "@/lib/notify";
 import type { BookingInfo, Property } from "@/lib/types";
 
 // Google retired gemini-2.5-flash for new API users. Override with GEMINI_MODEL in
@@ -281,6 +282,15 @@ async function bookViewing(
     status: "pending",
   });
   if (insertError) throw new Error(insertError.message);
+
+  // Email the owner. Awaited so it finishes before the serverless function ends;
+  // it never throws, so a mail problem can't undo the saved booking.
+  await sendBookingEmail({
+    propertyTitle: property.title,
+    customerName: name,
+    customerPhone: phone,
+    preferredDate: date,
+  });
 
   return {
     booking: { propertyTitle: property.title, preferredDate: date },
